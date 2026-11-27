@@ -1,0 +1,12 @@
+{
+  "name": "sop-chatbot-app",
+  "version": "1.0.0",
+  "description": "SOP Q&A assistant over the full 161-SOP corpus. The user picks a document, then asks questions grounded only in that document.",
+  "private": true,
+  "scripts": {
+    "upload-sops": "node scripts/upload-sops.js"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  }
+}

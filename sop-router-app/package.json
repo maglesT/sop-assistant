@@ -1,0 +1,13 @@
+{
+  "name": "sop-router-app",
+  "version": "1.0.0",
+  "description": "Confidence-tiered LLM router over a 10-SOP test corpus - routes a question to the right SOP(s) before answering.",
+  "private": true,
+  "scripts": {
+    "upload-sops": "node scripts/upload-sops.js",
+    "build-router-index": "node scripts/build-router-index.js"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  }
+}

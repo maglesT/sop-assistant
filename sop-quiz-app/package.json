@@ -1,0 +1,15 @@
+{
+  "name": "sop-quiz-app",
+  "version": "1.0.0",
+  "description": "Stage 1 (text-only) of a conversational SOP trainer - greets the user, quizzes them on critical topics for a chosen SOP, evaluates answers, and tracks progress.",
+  "private": true,
+  "scripts": {
+    "upload-sops": "node scripts/upload-sops.js",
+    "import-critical-topics": "node scripts/import-critical-topics.js",
+    "build-critical-topics": "node scripts/build-critical-topics.js"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0",
+    "mammoth": "^1.7.0"
+  }
+}

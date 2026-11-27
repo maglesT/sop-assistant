@@ -1,0 +1,7 @@
+[build]
+  functions = "netlify/functions"
+  publish = "public"
+
+[functions]
+  node_bundler = "esbuild"
+  included_files = ["netlify/functions/critical-topics.json"]

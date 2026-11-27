@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SOP Assistant</title>
+<style>
+  :root {
+    --accent-1: #7c3aed;
+    --accent-2: #2563eb;
+    --accent-3: #06b6d4;
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --text: #0f172a;
+    --text-dim: #64748b;
+    --border: #e2e8f0;
+    --bubble-user: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+    --bubble-bot: #f1f5f9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1020;
+      --surface: #121832;
+      --text: #e2e8f0;
+      --text-dim: #94a3b8;
+      --border: #263252;
+      --bubble-bot: #1b2446;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    padding: 16px 20px;
+    background: linear-gradient(135deg, var(--accent-1), var(--accent-2), var(--accent-3));
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  header h1 { margin: 0; font-size: 18px; }
+  header p { margin: 4px 0 0; font-size: 13px; opacity: 0.9; }
+  #back-btn {
+    display: none;
+    background: rgba(255,255,255,0.18);
+    border: 1px solid rgba(255,255,255,0.4);
+    color: white;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  /* Picker screen */
+  #picker-screen { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  #search-box {
+    margin: 16px 20px 10px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 14.5px;
+  }
+  #sop-list { flex: 1; overflow-y: auto; padding: 0 20px 20px; display: flex; flex-direction: column; gap: 8px; }
+  .sop-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .sop-item:hover { border-color: var(--accent-2); }
+  .sop-item .num { font-weight: 600; font-size: 13.5px; }
+  .sop-item .rev { font-size: 12px; color: var(--text-dim); margin-left: 8px; }
+
+  /* Chat screen */
+  #chat-screen { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+  #chat { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+  .bubble { max-width: 75%; padding: 10px 14px; border-radius: 14px; line-height: 1.45; font-size: 14.5px; white-space: pre-wrap; }
+  .user { align-self: flex-end; background: var(--bubble-user); color: white; border-bottom-right-radius: 4px; }
+  .bot { align-self: flex-start; background: var(--bubble-bot); border-bottom-left-radius: 4px; }
+  .warn { align-self: flex-start; font-size: 12px; color: #d97706; padding: 0 4px; }
+  .typing { align-self: flex-start; color: var(--text-dim); font-size: 13px; font-style: italic; }
+  footer { padding: 14px 16px; border-top: 1px solid var(--border); background: var(--surface); display: flex; gap: 10px; }
+  #question { flex: 1; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 14.5px; }
+  #send { padding: 10px 18px; border-radius: 10px; border: none; background: linear-gradient(135deg, var(--accent-1), var(--accent-2)); color: white; font-weight: 600; cursor: pointer; }
+  #send:disabled { opacity: 0.5; cursor: default; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="title">SOP Assistant</h1>
+    <p id="subtitle">Pick a document to ask questions about.</p>
+  </div>
+  <button id="back-btn">&larr; Change SOP</button>
+</header>
+
+<div id="picker-screen">
+  <input id="search-box" type="text" placeholder="Search by SOP number or filename..." />
+  <div id="sop-list"></div>
+</div>
+
+<div id="chat-screen">
+  <div id="chat"></div>
+  <footer>
+    <input id="question" type="text" placeholder="Ask a question about this SOP..." />
+    <button id="send">Send</button>
+  </footer>
+</div>
+
+<script>
+  const pickerScreen = document.getElementById('picker-screen');
+  const chatScreen = document.getElementById('chat-screen');
+  const searchBox = document.getElementById('search-box');
+  const sopList = document.getElementById('sop-list');
+  const backBtn = document.getElementById('back-btn');
+  const title = document.getElementById('title');
+  const subtitle = document.getElementById('subtitle');
+  const chat = document.getElementById('chat');
+  const input = document.getElementById('question');
+  const sendBtn = document.getElementById('send');
+
+  let manifest = [];
+  let currentSop = null;
+
+  async function loadManifest() {
+    const res = await fetch('/sops-manifest.json');
+    manifest = await res.json();
+    renderList(manifest);
+  }
+
+  function renderList(items) {
+    sopList.innerHTML = '';
+    items.forEach((item) => {
+      const div = document.createElement('div');
+      div.className = 'sop-item';
+      div.innerHTML = `<span class="num">${item.sopNumber}</span><span class="rev">REV.${item.revision}</span>`;
+      div.addEventListener('click', () => openChat(item));
+      sopList.appendChild(div);
+    });
+  }
+
+  searchBox.addEventListener('input', () => {
+    const q = searchBox.value.trim().toLowerCase();
+    renderList(manifest.filter((m) => m.filename.toLowerCase().includes(q) || m.sopNumber.toLowerCase().includes(q)));
+  });
+
+  function openChat(item) {
+    currentSop = item;
+    chat.innerHTML = '';
+    title.textContent = item.sopNumber;
+    subtitle.textContent = `REV.${item.revision}`;
+    pickerScreen.style.display = 'none';
+    chatScreen.style.display = 'flex';
+    backBtn.style.display = 'inline-block';
+    input.focus();
+  }
+
+  backBtn.addEventListener('click', () => {
+    currentSop = null;
+    chatScreen.style.display = 'none';
+    pickerScreen.style.display = 'flex';
+    backBtn.style.display = 'none';
+    title.textContent = 'SOP Assistant';
+    subtitle.textContent = 'Pick a document to ask questions about.';
+  });
+
+  function addBubble(role, text) {
+    const div = document.createElement('div');
+    div.className = 'bubble ' + role;
+    div.textContent = text;
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  function addWarn(text) {
+    const div = document.createElement('div');
+    div.className = 'warn';
+    div.textContent = text;
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  async function ask() {
+    const question = input.value.trim();
+    if (!question || !currentSop) return;
+    input.value = '';
+    sendBtn.disabled = true;
+    addBubble('user', question);
+
+    const typing = document.createElement('div');
+    typing.className = 'typing';
+    typing.textContent = 'Reading the SOP...';
+    chat.appendChild(typing);
+    chat.scrollTop = chat.scrollHeight;
+
+    try {
+      const res = await fetch('/.netlify/functions/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sopFilename: currentSop.filename, question }),
+      });
+      const data = await res.json();
+      typing.remove();
+
+      if (!res.ok) {
+        addBubble('bot', 'Error: ' + (data.error || 'something went wrong'));
+        return;
+      }
+
+      addBubble('bot', data.answer);
+      if (data.lowConfidence) {
+        addWarn('Note: this document produced an unusually short prompt - double check this answer against the source SOP.');
+      }
+    } catch (err) {
+      typing.remove();
+      addBubble('bot', 'Network error: ' + err.message);
+    } finally {
+      sendBtn.disabled = false;
+      input.focus();
+    }
+  }
+
+  sendBtn.addEventListener('click', ask);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') ask(); });
+
+  loadManifest();
+</script>
+</body>
+</html>
